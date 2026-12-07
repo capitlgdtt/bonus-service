@@ -27,4 +27,17 @@ class ApiTest {
         balance(server.port(), 1000);
     }
 
+    @Test void a4_aboveCap() throws Exception {
+        a2_accrual();
+        expect(post(server.port(), "redemptions", "op2", "o2", 301L), 409, "code", "BonusLimitExceeded");
+        balance(server.port(), 1000);
+    }
+
+    @Test void a5_nonPositiveAndInsufficient() throws Exception {
+        for (long amount : new long[]{0, -1}) {
+            expect(post(server.port(), "redemptions", "op2", "o2", amount), 400, "code", "InvalidAmount");
+        }
+        expect(post(server.port(), "redemptions", "op2", "o2", 1L), 409, "code", "InsufficientBalance");
+        balance(server.port(), 0);
+    }
 }
