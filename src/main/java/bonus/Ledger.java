@@ -45,7 +45,17 @@ final class Ledger {
                 delta = Rules.accrual(order.totalAmount(), order.bonusAmount());
                 next = new OrderState(delta, state != null && state.redeemed(), false);
             }
-            case REDEMPTION -> throw new Failure(501, "NotImplemented");
+            case REDEMPTION -> {
+                if (order.status() != CREATED) throw new Failure(409, "OrderNotCreated");
+                if (state != null) throw new Failure(409, "OrderAlreadyProcessed");
+                long amount = request.amount();
+                if (!Rules.withinLimit(order.totalAmount(), amount)) {
+                    throw new Failure(409, "BonusLimitExceeded");
+                }
+                if (amount > current) throw new Failure(409, "InsufficientBalance");
+                delta = -amount;
+                next = new OrderState(-1, true, false);
+            }
             case REFUND -> throw new Failure(501, "NotImplemented");
             default -> throw new AssertionError(kind);
         }
