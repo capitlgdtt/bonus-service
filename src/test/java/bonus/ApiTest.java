@@ -1,0 +1,30 @@
+package bonus;
+
+import org.junit.jupiter.api.*;
+import java.net.*;
+import java.net.http.*;
+import java.time.Duration;
+import java.math.BigDecimal;
+import static org.junit.jupiter.api.Assertions.*;
+import static bonus.TestHttp.*;
+
+class ApiTest {
+    private BonusHttp server;
+
+    @BeforeEach void start() throws Exception {
+        var ledger = new Ledger(id -> new OrderSource.Order(id, "u1",
+                new BigDecimal(id.equals("o1") ? "20000" : "1000"), BigDecimal.ZERO,
+                id.equals("o1") ? OrderSource.Status.COMPLETED : OrderSource.Status.CREATED));
+        server = new BonusHttp(new InetSocketAddress("127.0.0.1", 0), ledger);
+    }
+
+    @AfterEach void stop() { server.close(); }
+
+    @Test void a1_newBalance() throws Exception { balance(server.port(), 0); }
+
+    @Test void a2_accrual() throws Exception {
+        expect(post(server.port(), "accruals", "op1", "o1", null), 200, "operationId", "op1");
+        balance(server.port(), 1000);
+    }
+
+}

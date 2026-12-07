@@ -1,0 +1,62 @@
+package bonus;
+
+import java.util.HashMap;
+import java.util.Map;
+import static bonus.OrderSource.Status.*;
+
+final class Ledger {
+    enum Kind { ACCRUAL, REDEMPTION, REFUND }
+    record Request(String operationId, String orderId, Long amount) {}
+    record Result(String operationId, String orderId, long amount) {}
+    record OrderState(long earned, boolean redeemed, boolean refunded) {}
+
+    private final OrderSource orders;
+    private final Map<String, Long> balances = new HashMap<>();
+    private final Map<String, OrderState> states = new HashMap<>();
+
+    Ledger(OrderSource orders) {
+        this.orders = orders;
+    }
+
+    synchronized long balance(String user) {
+        return balances.getOrDefault(user, 0L);
+    }
+
+    synchronized Result apply(Kind kind, Request request) {
+        if (request == null || !validId(request.operationId()) || !validId(request.orderId())
+                || (kind != Kind.REDEMPTION && request.amount() != null)) {
+            throw new Failure(400, "InvalidRequest");
+        }
+        if (kind == Kind.REDEMPTION && (request.amount() == null || request.amount() <= 0)) {
+            throw new Failure(400, "InvalidAmount");
+        }
+
+        var order = orders.get(request.orderId());
+        var state = states.get(request.orderId());
+        long current = balance(order.userId());
+        long delta;
+        OrderState next;
+        switch (kind) {
+            case ACCRUAL -> {
+                if (order.status() != COMPLETED) throw new Failure(409, "OrderNotCompleted");
+                if (state != null && (state.earned() >= 0 || state.refunded())) {
+                    throw new Failure(409, "AlreadyAccruedOrRefunded");
+                }
+                delta = Rules.accrual(order.totalAmount(), order.bonusAmount());
+                next = new OrderState(delta, state != null && state.redeemed(), false);
+            }
+            case REDEMPTION -> throw new Failure(501, "NotImplemented");
+            case REFUND -> throw new Failure(501, "NotImplemented");
+            default -> throw new AssertionError(kind);
+        }
+        long updated = Math.addExact(current, delta);
+        var result = new Result(request.operationId(), request.orderId(), Math.abs(delta));
+        balances.put(order.userId(), updated);
+        states.put(request.orderId(), next);
+        return result;
+    }
+
+    static boolean validId(String id) {
+        return id != null && id.matches("[a-zA-Z0-9_-]{1,128}");
+    }
+}
