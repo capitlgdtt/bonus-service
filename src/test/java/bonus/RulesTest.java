@@ -19,4 +19,8 @@ class RulesTest {
         assertEquals(35, Rules.accrual(new BigDecimal("1000"), new BigDecimal("300")));
     }
 
+    @Test void u4_exactLimitAndOneAbove() {
+        assertTrue(Rules.withinLimit(new BigDecimal("1000"), 300));
+        assertFalse(Rules.withinLimit(new BigDecimal("1000"), 301));
+    }
 }
