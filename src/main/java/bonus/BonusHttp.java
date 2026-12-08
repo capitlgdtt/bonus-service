@@ -44,6 +44,7 @@ final class BonusHttp implements AutoCloseable {
         var kind = switch (path) {
             case "/api/v1/bonus/accruals" -> ACCRUAL;
             case "/api/v1/bonus/redemptions" -> REDEMPTION;
+            case "/api/v1/bonus/refunds" -> REFUND;
             default -> throw new Failure(404, "RouteNotFound");
         };
         requireMethod(exchange, "POST");

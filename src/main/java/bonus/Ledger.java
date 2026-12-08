@@ -56,7 +56,12 @@ final class Ledger {
                 delta = -amount;
                 next = new OrderState(-1, true, false);
             }
-            case REFUND -> throw new Failure(501, "NotImplemented");
+            case REFUND -> {
+                if (order.status() != REFUNDED) throw new Failure(409, "OrderNotRefunded");
+                delta = state == null || state.refunded() ? 0 : -Math.max(0, state.earned());
+                next = new OrderState(state == null ? -1 : state.earned(),
+                        state != null && state.redeemed(), true);
+            }
             default -> throw new AssertionError(kind);
         }
         long updated = Math.addExact(current, delta);
