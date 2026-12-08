@@ -27,6 +27,13 @@ class ApiTest {
         balance(server.port(), 1000);
     }
 
+    @Test void a3_replayAndConflict() throws Exception {
+        a2_accrual();
+        expect(post(server.port(), "accruals", "op1", "o1", null), 200, "orderId", "o1");
+        expect(post(server.port(), "redemptions", "op1", "o2", 10L), 409, "code", "OperationConflict");
+        balance(server.port(), 1000);
+    }
+
     @Test void a4_aboveCap() throws Exception {
         a2_accrual();
         expect(post(server.port(), "redemptions", "op2", "o2", 301L), 409, "code", "BonusLimitExceeded");
