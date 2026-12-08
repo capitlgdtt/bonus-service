@@ -8,10 +8,12 @@ final class Ledger {
     enum Kind { ACCRUAL, REDEMPTION, REFUND }
     record Request(String operationId, String orderId, Long amount) {}
     record Result(String operationId, String orderId, long amount) {}
+    record Entry(Kind kind, Request request, Result result) {}
     record OrderState(long earned, boolean redeemed, boolean refunded) {}
 
     private final OrderSource orders;
     private final Map<String, Long> balances = new HashMap<>();
+    private final Map<String, Entry> journal = new HashMap<>();
     private final Map<String, OrderState> states = new HashMap<>();
 
     Ledger(OrderSource orders) {
@@ -26,6 +28,13 @@ final class Ledger {
         if (request == null || !validId(request.operationId()) || !validId(request.orderId())
                 || (kind != Kind.REDEMPTION && request.amount() != null)) {
             throw new Failure(400, "InvalidRequest");
+        }
+        Entry previous = journal.get(request.operationId());
+        if (previous != null) {
+            if (previous.kind() != kind || !previous.request().equals(request)) {
+                throw new Failure(409, "OperationConflict");
+            }
+            return previous.result();
         }
         if (kind == Kind.REDEMPTION && (request.amount() == null || request.amount() <= 0)) {
             throw new Failure(400, "InvalidAmount");
@@ -68,6 +77,7 @@ final class Ledger {
         var result = new Result(request.operationId(), request.orderId(), Math.abs(delta));
         balances.put(order.userId(), updated);
         states.put(request.orderId(), next);
+        journal.put(request.operationId(), new Entry(kind, request, result));
         return result;
     }
 
